@@ -13,6 +13,7 @@ from cmem_plugin_base.dataintegration.entity import (
     EntitySchema,
 )
 from cmem_plugin_base.dataintegration.parameter.choice import ChoiceParameterType
+from cmem_plugin_base.dataintegration.parameter.password import Password, PasswordParameterType
 from cmem_plugin_base.dataintegration.plugins import WorkflowPlugin
 from oauthlib.oauth2 import BackendApplicationClient, LegacyApplicationClient
 from requests_oauthlib import OAuth2Session
@@ -54,6 +55,11 @@ OAUTH_TOKEN_DESCRIPTION = f"""This is the {OIDC} token endpoint location
 (a HTTP(S) URL)."""
 
 
+def _secret(value: Password | str) -> str:
+    """Return the plain text of a secret, given as password or as plain string"""
+    return value if isinstance(value, str) else value.decrypt()
+
+
 @Plugin(
     label="OAuth2 Authentication",
     description=HEADLINE,
@@ -81,6 +87,7 @@ OAUTH_TOKEN_DESCRIPTION = f"""This is the {OIDC} token endpoint location
             name="oauth_client_secret",
             label="Client Secret",
             description="The Client Secret obtained during registration.",
+            param_type=PasswordParameterType(),
             default_value="",
         ),
         PluginParameter(
@@ -93,6 +100,7 @@ OAUTH_TOKEN_DESCRIPTION = f"""This is the {OIDC} token endpoint location
             name="password",
             label="Password",
             description="The user account password.",
+            param_type=PasswordParameterType(),
             default_value="",
         ),
     ],
@@ -100,21 +108,23 @@ OAUTH_TOKEN_DESCRIPTION = f"""This is the {OIDC} token endpoint location
 class OAuth2(WorkflowPlugin):
     """Workflow Plugin: Generate oauth access token"""
 
-    def __init__(  # noqa: PLR0913 PLR0917
+    # A plugin constructor takes one argument per PluginParameter, so its arity is
+    # fixed by the plugin's configuration surface, not by a style choice here.
+    def __init__(  # noqa: PLR0913, PLR0917
         self,
         oauth_grant_type: str,
         oauth_token_url: str,
         oauth_client_id: str,
-        oauth_client_secret: str,
+        oauth_client_secret: str | Password,
         user_name: str,
-        password: str,
+        password: str | Password,
     ) -> None:
         self.oauth_token_url: str = oauth_token_url
         self.oauth_client_id: str = oauth_client_id
-        self.oauth_client_secret: str = oauth_client_secret
+        self.oauth_client_secret: str | Password = oauth_client_secret
         self.oauth_grant_type: str = oauth_grant_type
         self.user_name: str = user_name
-        self.password: str = password
+        self.password: str | Password = password
         self.token: dict[str, Any] = {}
 
     def execute(self, inputs: Sequence[Entities], context: ExecutionContext) -> Entities:
@@ -129,9 +139,9 @@ class OAuth2(WorkflowPlugin):
         self.token = oauth.fetch_token(
             token_url=self.oauth_token_url,
             client_id=self.oauth_client_id,
-            client_secret=self.oauth_client_secret,
+            client_secret=_secret(self.oauth_client_secret),
             username=self.user_name,
-            password=self.password,
+            password=_secret(self.password),
         )
 
         return self.get_or_create_entities([])

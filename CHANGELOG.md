@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 ### Changed
 
 - updated dependencies and template
+- Client Secret and Password are password parameters now: the values are hidden in the
+  task form and stored encrypted, in the task configuration as well as in a project export.
+  Existing tasks keep working and are encrypted the next time they are saved.
 
 ## [4.1.0] 2026-08-04
 
